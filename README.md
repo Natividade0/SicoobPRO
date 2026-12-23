@@ -21,3 +21,11 @@ npm run dev
 ```
 
 O ambiente hospedado fornece a identidade externa e o banco D1. Em produção, mantenha o controle de acesso da hospedagem. Dados do ambiente local não são transferidos para o site.
+
+## Android no Code on the Go
+
+Abra a raiz SicoobPRO, onde está settings.gradle. Sincronize o Gradle e execute o módulo app. A primeira compilação precisa de acesso à internet para baixar as dependências. Use JDK 17, Gradle 9.6.1 e SDK 35. Depois de instalado, o aplicativo funciona sem acesso à internet. Use uma versão atual do Android System WebView.
+
+O APK tem contas locais independentes do site. No primeiro uso, toque em Criar conta. As atividades e os traços ficam no IndexedDB privado do aplicativo, cifrados por perfil. Não há sincronização, recuperação de senha ou cópia remota. Aguarde Salvo antes de fechar. Limpar dados, desinstalar ou perder a senha pode causar perda dos registros. Atualize com a mesma chave de assinatura.
+
+Para desenvolver, altere a interface compartilhada em app/organizer.tsx, app/paper.tsx e app/globals.css. Depois de npm ci, execute node android/bundle.mjs e inclua os arquivos gerados em app/src/main/assets no commit. A compilação Android usa esses arquivos prontos e dispensa Node no tablet.

@@ -5,11 +5,11 @@ type Point=[number,number,number]
 type Stroke={color:number,erase:boolean,points:Point[]}
 type Ink=Stroke|'undo'|'redo'|'clear'
 type Entry={id:string,data:Ink,seq?:number}
-type Props={uid:string,pa:number,dark:boolean,send:(op:string,body:object)=>Promise<any>,saving:(v:boolean)=>void}
+type Props={local?:boolean,uid:string,pa:number,dark:boolean,send:(op:string,body:object)=>Promise<any>,saving:(v:boolean)=>void}
 const colors=['#153b41','#007e64','#2c56cd','#bd3449','#8443bc']
 const night=['#efffff','#51dbbb','#8fb4ff','#ff8893','#dba6ff']
 const names=['Grafite','Verde','Azul','Vermelho','Violeta']
-export default function Paper({uid,pa,dark,send,saving}:Props){
+export default function Paper({local,uid,pa,dark,send,saving}:Props){
  const canvas=useRef<HTMLCanvasElement>(null)
  const tool=useRef({erase:false,color:0,size:3,dark})
  const [opts,change]=useState(tool.current)
@@ -52,7 +52,7 @@ export default function Paper({uid,pa,dark,send,saving}:Props){
   function record(data:Ink){
    apply(data);controls()
    queue.push({data,id:crypto.randomUUID()});cache()
-   saving(true);set('Salvando…');clearTimeout(timer);timer=window.setTimeout(flush,160)
+   saving(true);set('Salvando…');clearTimeout(timer);if(local)void flush();else timer=window.setTimeout(flush,160)
   }
   function style(line:Stroke){
    ctx.globalCompositeOperation=line.erase?'destination-out':'source-over'
@@ -152,7 +152,7 @@ export default function Paper({uid,pa,dark,send,saving}:Props){
   document.addEventListener('visibilitychange',hide);window.addEventListener('beforeunload',leave)
   load()
   return ()=>{alive=false;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',hide);window.removeEventListener('beforeunload',leave);sheet.onpointerdown=sheet.onpointermove=sheet.onpointerup=sheet.onlostpointercapture=sheet.onpointercancel=null}
- },[uid,pa,send,saving])
+ },[local,uid,pa,send,saving])
  return <section className="paper"><div className="tools">
  <button aria-pressed={!opts.erase} aria-label="Caneta" onClick={()=>change({...opts,erase:false})}><PenLine/></button>
  <button aria-pressed={opts.erase} aria-label="Borracha" onClick={()=>change({...opts,erase:true})}><Eraser/></button>

@@ -43,3 +43,13 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Android local
+/.gradle/
+/.idea/
+/local.properties
+/build/
+/app/build/
+*.iml
+*.jks
+*.keystore
