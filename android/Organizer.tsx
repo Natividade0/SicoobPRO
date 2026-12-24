@@ -31,14 +31,18 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
  },[pa,draft,busy,send])
  const [settings,configure]=useState(false)
  const note=useRef<any[]>([]),taskRef=useRef<Task|null>(null)
+ const latest=useRef({draft,pa})
+ latest.current={draft,pa}
  const inkSend=useRef(async(op:string,b:any)=>{
    if(op==='read')return note.current.slice(b.cursor,b.cursor+64).map((e,i)=>({...e,seq:b.cursor+i+1}))
    const events=[...note.current,...b.events.filter((e:any)=>!note.current.some(x=>x.id===e.id))]
    const t=taskRef.current!
    if(t.id){
-    taskRef.current=await send('edit',{...t,ink:events})
+    try{taskRef.current=await send('edit',{...t,ink:events})}
+    catch(e){if(!message(e).startsWith('Conflito'))throw e;warn(message(e))}
     list(old=>old.map(x=>x.id===t.id?taskRef.current!:x))
    }
+   else await send('draft',{...latest.current.draft,pa:latest.current.pa,ink:events})
    note.current=events
    return {}
  }).current
@@ -92,6 +96,7 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
   run(async()=>{
    const data={...t,...(draft?{version:(taskRef.current as any)?.version}:{}),id:t.id||crypto.randomUUID(),pa:t.pa??pa,title:t.title.trim(),ink:draft?note.current:t.ink}
    await send(del?'delete':t.id?'edit':'create',data)
+   if(!t.id)await send('dismiss',{pa})
    list(await send('list',{pa}))
    edit(null)
   })
@@ -125,14 +130,18 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
  if(v&&!/^https:\/\/[^/?#@]+\/sync$/.test(v)){warn('Use HTTPS e o caminho /sync.');return}
  if(v&&!confirm('Use somente um servidor de confiança. Autorizar a sincronização desta conta?'))return
  localStorage.setItem('sync-server:'+user.id,v);status(v?'Sincronizando…':'Desativado');sync()
- }}>Salvar servidor</button><small>{connection}</small>
+ }}>Salvar servidor</button><button onClick={()=>run(async()=>window.alert(await send('recover')))}>Revisar conflitos</button><small>{connection}</small>
  </div>}{alert}
  <div className="folders">{pas.map((name,i)=><button disabled={busy} key={name} onClick={()=>enter(i)}><span className="folder"><FolderClosed/></span>{name}</button>)}</div></main></>:
  <div className="inside">
  <header><div className="row"><button className="square" disabled={busy||pending} title="Voltar aos PAs" aria-label="Voltar aos PAs" onClick={home}><House/></button><h2>{pas[pa]||['Pendentes','Concluídas'][pa-8]}</h2></div>
  {toggle}</header>
  <main className="activities">
- <div className="between"><h1>Atividades</h1>{pa<8&&<button className="primary" disabled={!loaded||busy} onClick={()=>modify({id:'',title:'',details:'',day:'',done:0})}><Plus/>Adicionar atividade</button>}</div>
+ <div className="between"><h1>Atividades</h1>{pa<8&&<button className="primary" disabled={!loaded||busy} onClick={()=>run(async()=>{
+ const last=await send('resume',{pa})
+ if(last&&confirm('Retomar a atividade que ficou em rascunho?'))modify(last)
+ else {await send('dismiss',{pa});modify({id:'',title:'',details:'',day:'',done:0})}
+ })}><Plus/>Adicionar atividade</button>}</div>
  {!draft&&alert}
  {!loaded?busy?<p>Carregando…</p>:<button onClick={()=>enter(pa)}>Tentar novamente</button>:!tasks.length?<div className="empty"><ClipboardList size={48}/><h3>Nenhuma atividade</h3></div>:tasks.map(t=><article key={t.id}>
  <div className="copy" onClick={()=>modify(t)}>{pa>=8&&<small>{pas[t.pa!]}</small>}<h3>{t.title}</h3>{t.details&&<p>{t.details}</p>}{!t.day&&pa>=8&&<small>Sem data</small>}{t.day&&<small><CalendarDays size={17}/>{t.day.split('-').reverse().join('/')}</small>}</div>

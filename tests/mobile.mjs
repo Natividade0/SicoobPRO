@@ -14,6 +14,22 @@ async function client(n){
  const u=await m.send('register',account)
  return {...m,server:'sync-server:'+u.id}
 }
+if(process.env.PREVIOUS){
+ globalThis.indexedDB=new IDBFactory()
+ const old=await import(process.env.PREVIOUS)
+ await old.send('register',account)
+ await old.send('create',{pa:2,id:crypto.randomUUID(),title:'Existente',done:0,day:'',details:''})
+ await old.send('write',{pa:2,events:[{id:'old',data:'clear'}]})
+ const updated=await import('../android/local.mjs?migrate')
+ for(let i=0;i<2;i++){
+  await updated.send('login',account)
+  const rows=await updated.send('list',{pa:2})
+  assert.equal(rows.length,2)
+  assert.equal(rows[0].title,'Existente')
+  assert.equal(rows[1].ink[0].data,'clear')
+ }
+ console.log('PASS migration')
+}
 const a=await client(1),b=await client(2)
 const t={id:crypto.randomUUID(),title:'Teste',details:'xyz',day:'',done:0,pa:1,ink:[{id:'abc',data:{erase:false,color:2,points:[[1,2,3]]}}]}
 const list=(m,pa)=>m.send('list',{pa})

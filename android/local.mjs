@@ -74,14 +74,45 @@ async function local(op,body){
  if(!profile)throw Error('Entre novamente.')
  const {key,id:uid}=profile
  const {pa,id}=body
+ if(op==='recover'){
+  const prefix='conflict:'+uid+':'
+  const names=Object.keys(localStorage).filter(k=>k.startsWith(prefix))
+  if(!names.length)return 'Não há conflitos pendentes.'
+  for(const name of names){
+   const [iv,bytes]=JSON.parse(localStorage.getItem(name))
+   const old=await open(key,['conflict',uid,name.slice(prefix.length)],{iv:unpack(iv),bytes:unpack(bytes)})
+   if(confirm('Restaurar sua versão local de “'+old.title+'” como uma nova atividade?')){
+    await commit(db,uid,key,[{...old,id:crypto.randomUUID(),title:('Recuperada • '+old.title).slice(0,160),version:crypto.randomUUID(),base:0,synced:false}])
+    localStorage.removeItem(name)
+   }
+  }
+  return 'Revisão finalizada.'
+ }
  if(op==='export'||op==='import')return backup(db,op,body.file)
+ if(op==='draft'||op==='resume'||op==='dismiss'){
+  const name='draft-v1:'+uid+':'+pa
+  if(op==='dismiss'){localStorage.removeItem(name);return}
+  if(op==='resume'){
+   const saved=localStorage.getItem(name)
+   if(!saved)return null
+   const [iv,bytes]=JSON.parse(saved)
+   return open(key,['draft',uid,pa],{iv:unpack(iv),bytes:unpack(bytes)})
+  }
+  const {iv,bytes}=await seal(key,['draft',uid,pa],body)
+  localStorage.setItem(name,JSON.stringify([pack(iv),pack(bytes)]))
+  return
+ }
  if(op==='list'){
   const items=await records(db,uid,key)
   return items.filter(t=>!t.deleted&&(pa>=8?t.done===pa-8:t.pa===pa)).sort((a,b)=>a.done-b.done||b.created-a.created)
  }
  if(['delete','edit','create'].includes(op)){
   const current=(await records(db,uid,key)).find(t=>t.id===id)
-  if(current&&current.version!==body.version)throw Error('Atualizada em outro aparelho. Reabra a atividade.')
+  if(current&&current.version!==body.version){
+   if(op==='delete')throw Error('Atividade alterada em outro aparelho. Reabra a lista.')
+   await keepConflict(uid,key,body)
+   throw Error('Conflito. Sua edição está guardada em Configurações.')
+  }
   const next={...body,base:current?.base||0,synced:false,deleted:op==='delete',created:body.created??Date.now(),version:crypto.randomUUID()}
   await commit(db,uid,key,[next])
   return next
@@ -191,8 +222,7 @@ export async function sync(){
    if(current?.version!==old?.version)return
    const updates=[next]
    if(conflict&&!old.deleted){
-    const {iv,bytes}=await seal(key,['conflict',uid,old.id],old)
-    localStorage.setItem('conflict:'+uid+':'+old.id,JSON.stringify([pack(iv),pack(bytes)]))
+    await keepConflict(uid,key,old)
    }
    await commit(db,uid,key,updates)
   }))
@@ -204,3 +234,9 @@ window.addEventListener('online',sync)
 window.addEventListener('focus',sync)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 setInterval(()=>{if(!document.hidden)sync()},20000)
+
+async function keepConflict(uid,key,old){
+ const id=old.id+'-'+(old.version||'v1')
+ const {iv,bytes}=await seal(key,['conflict',uid,id],old)
+ localStorage.setItem('conflict:'+uid+':'+id,JSON.stringify([pack(iv),pack(bytes)]))
+}
