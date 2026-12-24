@@ -10,7 +10,8 @@ import java.util.concurrent.TimeUnit;
 
 public class SmokeTest extends Instrumentation {
     MainActivity activity;
-    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    boolean upgrade;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); upgrade="true".equals(args.getString("upgrade")); start(); }
 
     private String js(String code) throws Exception {
         ArrayBlockingQueue<String> results = new ArrayBlockingQueue<>(1);
@@ -65,6 +66,23 @@ public class SmokeTest extends Instrumentation {
         try{
             String id="qa"+System.currentTimeMillis();
             launch();
+            // The CI first installs version 1.1 and creates this account with a completed activity and ink.
+            if (upgrade) {
+                account("migrationseed",false);
+                waitFor("document.querySelector('article .done') && document.body.innerText.includes('Teste')");
+                click("article .square");
+                waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
+                js("document.querySelector('[aria-label=Desfazer]').click()");
+                waitFor("document.querySelector(\"[aria-label=Refazer]:enabled\") && document.body.innerText.includes('Salvo')");
+                js("document.querySelector('[aria-label=Refazer]').click()");
+                waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
+                click("dialog .primary");
+                waitFor("!document.querySelector('dialog')");
+                if(!getTargetContext().getDatabasePath("SicoobPRO.db").isFile())throw new AssertionError("SQLite ausente");
+                click("header button");
+                click("header .row button:last-child");
+                waitFor("document.querySelector('.auth')");
+            }
             account(id,true);
             click(".activities .primary");
             waitFor("document.querySelector('dialog input')");

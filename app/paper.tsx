@@ -154,13 +154,13 @@ export default function Paper({local,uid,pa,dark,send,saving}:Props){
   return ()=>{alive=false;clearTimeout(timer);observer.disconnect();document.removeEventListener('visibilitychange',hide);window.removeEventListener('beforeunload',leave);sheet.onpointerdown=sheet.onpointermove=sheet.onpointerup=sheet.onlostpointercapture=sheet.onpointercancel=null}
  },[local,uid,pa,send,saving])
  return <section className="paper"><div className="tools">
- <button aria-pressed={!opts.erase} aria-label="Caneta" onClick={()=>change({...opts,erase:false})}><PenLine/></button>
- <button aria-pressed={opts.erase} aria-label="Borracha" onClick={()=>change({...opts,erase:true})}><Eraser/></button>
- <div className="palette">{(dark?night:colors).map((c,i)=><button key={i} aria-label={names[i]} aria-pressed={!opts.erase&&opts.color===i} onClick={()=>change({...opts,color:i,erase:false})}><i style={{background:c}}/></button>)}</div>
+ <button type="button" aria-pressed={!opts.erase} aria-label="Caneta" onClick={()=>change({...opts,erase:false})}><PenLine/></button>
+ <button type="button" aria-pressed={opts.erase} aria-label="Borracha" onClick={()=>change({...opts,erase:true})}><Eraser/></button>
+ <div className="palette">{(dark?night:colors).map((c,i)=><button type="button" key={i} aria-label={names[i]} aria-pressed={!opts.erase&&opts.color===i} onClick={()=>change({...opts,color:i,erase:false})}><i style={{background:c}}/></button>)}</div>
  <input aria-label="Espessura" type="range" min="1" max="12" value={opts.size} onChange={e=>change({...opts,size:+e.target.value})}/>
- <div className="row"><button disabled={!can[0]} aria-label="Desfazer" onClick={()=>command.current('undo')}><Undo2/></button>
- <button disabled={!can[1]} aria-label="Refazer" onClick={()=>command.current('redo')}><Redo2/></button>
- <button disabled={!can[2]} aria-label="Limpar folha" onClick={()=>{if(confirm('Limpar a folha deste PA?'))command.current('clear')}}><Trash2/></button></div>
- {status.startsWith('Tentar')?<button onClick={()=>retry.current()}>{status}</button>:<small role="status">{status}</small>}
+ <div className="row"><button type="button" disabled={!can[0]} aria-label="Desfazer" onClick={()=>command.current('undo')}><Undo2/></button>
+ <button type="button" disabled={!can[1]} aria-label="Refazer" onClick={()=>command.current('redo')}><Redo2/></button>
+ <button type="button" disabled={!can[2]} aria-label="Limpar folha" onClick={()=>{if(confirm('Limpar esta folha?'))command.current('clear')}}><Trash2/></button></div>
+ {status.startsWith('Tentar')?<button type="button" onClick={()=>retry.current()}>{status}</button>:<small role="status">{status}</small>}
  </div><canvas ref={canvas} aria-label="Folha de anotações" onContextMenu={e=>e.preventDefault()}/></section>
 }

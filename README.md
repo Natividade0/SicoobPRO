@@ -26,7 +26,7 @@ O ambiente hospedado fornece a identidade externa e o banco D1. Em produção, m
 
 Abra a raiz SicoobPRO, onde está settings.gradle. Sincronize o Gradle e execute o módulo app. A primeira compilação precisa de acesso à internet para baixar as dependências. Use JDK 17, Gradle 9.6.1 e SDK 35. Depois de instalado, o aplicativo funciona sem acesso à internet. Use uma versão atual do Android System WebView.
 
-O APK tem contas locais independentes do site. No primeiro uso, toque em Criar conta. As atividades e os traços ficam no IndexedDB privado do aplicativo, cifrados por perfil. Não há sincronização, recuperação de senha ou cópia remota. Aguarde Salvo antes de fechar. Limpar dados, desinstalar ou perder a senha pode causar perda dos registros. Atualize com a mesma chave de assinatura.
+O APK tem contas locais independentes do site. No primeiro uso, toque em Criar conta. A partir da versão 1.2, as atividades e os traços ficam no SQLite privado do aplicativo, cifrados por perfil. Não há sincronização, recuperação de senha ou cópia remota. Aguarde Salvo antes de fechar. Limpar dados, desinstalar ou perder a senha pode causar perda dos registros. Atualize com a mesma chave de assinatura.
 
 Para desenvolver, altere a interface compartilhada em android/Organizer.tsx, app/paper.tsx e app/globals.css. Depois de npm ci, execute node android/bundle.mjs e inclua os arquivos gerados em app/src/main/assets no commit. A compilação Android usa esses arquivos prontos e dispensa Node no tablet.
 
@@ -39,3 +39,12 @@ Em Configurações, exporte um arquivo cifrado de até 32 MB. Mantenha uma cópi
 Configurações → Backup e restauração → Dados locais reúne todas as atividades da conta. O APK não pede permissão de internet. Para transferir dados, exporte o arquivo e importe no outro aparelho. A importação preserva as atividades já presentes com o mesmo identificador.
 
 Teste com Node 24 e fake-indexeddb instalado em desenvolvimento usando node tests/mobile.mjs.
+
+
+## Android 1.2 — SQLite local e transferência de backup
+
+Atualize sem desinstalar e mantenha a mesma chave de assinatura e o mesmo identificador do aplicativo. Na primeira abertura, o banco IndexedDB anterior é copiado para o SQLite privado (SicoobPRO.db); as credenciais, os identificadores de atividades e os traços criptografados são mantidos. O IndexedDB anterior permanece intacto como fonte de recuperação. Exclusivamente no APK, não há dependência de servidor ou conectividade.
+
+O backup v2 é cifrado, contém as atividades de todos os PAs da conta ativa, as observações manuscritas, os rascunhos e a preferência de tema. O v1 continua importável. Para transferir: exporte, compartilhe o JSON, crie a conta no outro aparelho (se necessário) com o mesmo e-mail e a mesma senha, e importe em Configurações → Backup e restauração. Marque a opção de atualizar atividades existentes apenas se desejar substituir o conteúdo de registros com o mesmo identificador pelo backup. Registros exclusivos do outro aparelho são mantidos, e exclusões não são replicadas. Não há sincronização automática. O limite por arquivo é 32 MB. Guarde o backup e a senha em local seguro.
+
+Testes: `node tests/sqlite.mjs` usa SQLite real com uma implementação de teste da interface nativa. O workflow Android também instala a versão 1.1, cria dados, atualiza o APK sem desinstalar e verifica a conta, as observações e os filtros no emulador.

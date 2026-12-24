@@ -8,7 +8,7 @@ import android.view.*;
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
 
-/** Isolated local origin, with no network permission or native JS interface. */
+/** Local WebView, with no network permission. */
 public final class MainActivity extends Activity {
     private String export;
     public class Files {
@@ -38,7 +38,15 @@ public final class MainActivity extends Activity {
                     try(java.io.OutputStream out=getContentResolver().openOutputStream(intent.getData(),"wt")){
                         out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     }
-                    notifyUser("Backup exportado");
+                    runOnUiThread(()->new android.app.AlertDialog.Builder(this)
+                        .setTitle("Backup salvo").setMessage("Deseja compartilhar o arquivo agora?")
+                        .setNegativeButton("Concluir",null).setPositiveButton("Compartilhar",(d,w)->{
+                            android.content.Intent share=new android.content.Intent(android.content.Intent.ACTION_SEND)
+                                .setType("application/json").putExtra(android.content.Intent.EXTRA_STREAM,intent.getData())
+                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            share.setClipData(android.content.ClipData.newRawUri("Backup",intent.getData()));
+                            startActivity(android.content.Intent.createChooser(share,"Compartilhar backup"));
+                        }).show());
                 }else if(request==202){
                     try(java.io.InputStream in=getContentResolver().openInputStream(intent.getData())){
                         java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
@@ -56,6 +64,7 @@ public final class MainActivity extends Activity {
     }
     private static final String ORIGIN = "https://appassets.androidplatform.net/";
     WebView web;
+    private LocalDatabase database;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -77,6 +86,8 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        database = new LocalDatabase(this);
+        web.addJavascriptInterface(database,"BancoLocal");
         web.addJavascriptInterface(new Files(),"Arquivos");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
@@ -114,6 +125,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         web.destroy();
+        if(database!=null)database.close();
         super.onDestroy();
     }
 }

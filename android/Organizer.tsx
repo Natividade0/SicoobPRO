@@ -20,7 +20,7 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
  const [pa,select]=useState(-1),[book,open]=useState(false),[tasks,list]=useState<Task[]>([])
  const [draft,edit]=useState<Task|null>(null),[remove,ask]=useState(false),dialog=useRef<HTMLDialogElement>(null)
  const [pending,saving]=useState(false),[loaded,ready]=useState(false)
- const [count,setCount]=useState(0)
+ const [count,setCount]=useState(0),[replace,setReplace]=useState(false)
  async function summary(){setCount((await send('list',{pa:10})).length)}
  const [settings,configure]=useState(false)
  const note=useRef<any[]>([]),taskRef=useRef<Task|null>(null)
@@ -40,7 +40,7 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
    return {}
  }).current
  function home(){select(-1);open(false);list([]);edit(null);warn('');ready(false);saving(false)}
- function reset(){configure(false);delete (window as any).receber;home();setUser(null);sessionStorage.removeItem('access');show(false);register(false)}
+ function reset(){setReplace(false);configure(false);delete (window as any).receber;home();setUser(null);sessionStorage.removeItem('access');show(false);register(false)}
  useEffect(()=>{
   theme(localStorage.getItem('mode')==='dark'||(!localStorage.getItem('mode')&&matchMedia('(prefers-color-scheme:dark)').matches))
   function expire(){reset();warn('Sessão expirada. Entre novamente.')}
@@ -115,9 +115,10 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
  <div className="row quick"><button className="waiting" onClick={()=>enter(8)}>Pendentes</button><button className="done" onClick={()=>enter(9)}>Concluídas</button></div>
  {settings&&<div className="backup"><div className="between"><h2>Backup e restauração</h2><button onClick={()=>configure(false)}><X/></button></div>
  <button className="localData" onClick={()=>enter(10)}>Dados locais · Ver todas as atividades ({count})</button>
- <p>Arquivo protegido pelo e-mail e pela senha desta conta. Restaure com as mesmas credenciais.</p>
+ <p>Banco SQLite neste aparelho. Para restaurar em outro aparelho, crie uma conta com o mesmo e-mail e senha. O arquivo é cifrado.</p>
  <button disabled={busy} onClick={()=>run(async()=>{(window as any).Arquivos.exportar(await send('export'))})}>Exportar backup</button>
- <button disabled={busy} onClick={()=>{(window as any).receber=(file:string)=>{delete (window as any).receber;run(async()=>{const result=await send('import',{file});await summary();window.alert(result)})};(window as any).Arquivos.importar()}}>Importar backup</button>
+ <label className="row"><input style={{width:20,height:20,accentColor:'var(--accent)'}} type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)}/>Atualizar atividades existentes com dados do backup</label>
+ <button disabled={busy} onClick={()=>{(window as any).receber=(file:string)=>{delete (window as any).receber;run(async()=>{const result=await send('import',{file,replace});theme(localStorage.getItem('mode')==='dark');await summary();window.alert(result)})};(window as any).Arquivos.importar()}}>Importar backup</button>
  </div>}{alert}
  <div className="folders">{pas.map((name,i)=><button disabled={busy} key={name} onClick={()=>enter(i)}><span className="folder"><FolderClosed/></span>{name}</button>)}</div></main></>:
  <div className="inside">
