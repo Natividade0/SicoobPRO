@@ -53,6 +53,7 @@ async function authenticate(db,operation,{email,password}){
  if(operation==='register'&&account)throw Error('Este e-mail já está cadastrado no aparelho.')
  const salt=account?.salt||random(16),id=account?.id||crypto.randomUUID()
  const key=await derive(password,salt)
+ const token=await credential(password,email)
  if(operation==='register'){
   const proof=await seal(key,['login',id,email],id)
   await change(db,'users',s=>s.add({id,email,salt,proof}))
@@ -60,7 +61,10 @@ async function authenticate(db,operation,{email,password}){
   const valid=account&&await open(key,['login',id,email],account.proof).catch(()=>null)
   if(valid!==id)throw Error('E-mail ou senha incorretos.')
  }
- profile={id,email,key}
+ const portable=await derive(password,encode.encode('SicoobPRO-portable-v1:'+email))
+ await migrate(db,id,key)
+ profile={id,email,key,portable,token}
+ setTimeout(sync,0)
  return {id,email}
 }
 async function local(op,body){
@@ -70,41 +74,133 @@ async function local(op,body){
  if(!profile)throw Error('Entre novamente.')
  const {key,id:uid}=profile
  const {pa,id}=body
- if(!Number.isInteger(pa)||pa<0||pa>7)throw Error('PA inválido.')
- const store=name=>db.transaction(name).objectStore(name)
- const scope=[uid,pa]
+ if(op==='export'||op==='import')return backup(db,op,body.file)
  if(op==='list'){
-  const rows=await read(store('tasks').getAll(IDBKeyRange.bound([...scope,''],[...scope,'\uffff'])))
-  const data=await Promise.all(rows.map(r=>open(key,['task',...scope,r.id],r)))
-  return data.sort((a,b)=>a.done-b.done||b.created-a.created)
+  const items=await records(db,uid,key)
+  return items.filter(t=>!t.deleted&&(pa>=8?t.done===pa-8:t.pa===pa)).sort((a,b)=>a.done-b.done||b.created-a.created)
  }
- if(op==='delete')return change(db,'tasks',s=>s.delete([...scope,id]))
- if(op==='create'||op==='edit'){
-  const encrypted=await seal(key,['task',...scope,id],{...body,created:body.created??Date.now()})
-  return change(db,'tasks',s=>s.put({uid,pa,id,...encrypted}))
- }
- if(op==='read'){
-  const range=IDBKeyRange.bound([...scope,body.cursor||0],[...scope,Infinity],true)
-  const rows=await read(store('ink').index('page').getAll(range,64))
-  return Promise.all(rows.map(async r=>({seq:r.seq,id:r.id,data:await open(key,['ink',...scope,r.id],r)})))
- }
- if(op==='write'){
-  const entries=await Promise.all(body.events.map(async e=>({
-   uid,pa,id:e.id,...await seal(key,['ink',...scope,e.id],e.data)
-  })))
-  return change(db,'ink',s=>{
-   for(const row of entries){
-    const request=s.index('event').getKey([...scope,row.id])
-    request.onsuccess=()=>{if(request.result===undefined)s.add(row)}
-   }
-  })
+ if(['delete','edit','create'].includes(op)){
+  const current=(await records(db,uid,key)).find(t=>t.id===id)
+  if(current&&current.version!==body.version)throw Error('Atualizada em outro aparelho. Reabra a atividade.')
+  const next={...body,base:current?.base||0,synced:false,deleted:op==='delete',created:body.created??Date.now(),version:crypto.randomUUID()}
+  await commit(db,uid,key,[next])
+  return next
  }
  throw Error('Operação indisponível.')
 }
 export async function send(op,body={}){
- try{return await local(op,body)}
+ try{
+  const result=await locked(()=>local(op,body))
+  if(['edit','create','delete','import'].includes(op))setTimeout(sync,300)
+  return result
+ }
  catch(e){
   if(e instanceof DOMException)throw Error('Confira o espaço e o armazenamento do aplicativo.')
   throw e
  }
 }
+const pack=bytes=>{
+ let s='',a=new Uint8Array(bytes)
+ for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192))
+ return btoa(s)
+}
+const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+async function records(db,uid,key){
+ const rows=await read(db.transaction('tasks').objectStore('tasks').getAll(IDBKeyRange.bound([uid,0],[uid,8])))
+ return Promise.all(rows.map(async r=>({...await open(key,['task',uid,r.pa,r.id],r),id:r.id,pa:r.pa})))
+}
+async function commit(db,uid,key,items){
+ const rows=await Promise.all(items.map(async t=>({uid,pa:t.pa,id:t.id,...await seal(key,['task',uid,t.pa,t.id],t)})))
+ if(rows.length)await change(db,'tasks',store=>rows.forEach(row=>store.put(row)))
+}
+async function migrate(db,uid,key){
+ const marker='imported:'+uid
+ if(localStorage.getItem(marker))return
+ const items=await records(db,uid,key),add=[]
+ for(let pa=0;pa<8;pa++){
+  const id='archive-'+uid+'-'+pa
+  if(items.some(t=>t.id===id))continue
+  const rows=await read(db.transaction('ink').objectStore('ink').index('page').getAll(IDBKeyRange.bound([uid,pa,0],[uid,pa,Infinity])))
+  if(rows.length)add.push({id,pa,title:'Anotações anteriores do PA',done:1,day:'',details:'',created:Date.now(),ink:await Promise.all(rows.map(async r=>({id:r.id,data:await open(key,['ink',uid,pa,r.id],r)})))})
+ }
+ await commit(db,uid,key,add)
+ localStorage.setItem(marker,'1')
+}
+function validate(items){
+ if(!Array.isArray(items))throw Error('Backup inválido.')
+ const seen=new Set()
+ for(const t of items){
+  if(typeof t.id!=='string'||!t.id||seen.has(t.id)||!Number.isInteger(t.pa)||t.pa<0||t.pa>7||![0,1].includes(t.done)||typeof t.title!=='string'||!t.title.trim()||typeof t.day!=='string'||typeof t.details!=='string'||!Array.isArray(t.ink??[]))throw Error('Atividade inválida.')
+  seen.add(t.id)
+  for(const {data:d} of t.ink||[]){
+   if(['undo','redo','clear'].includes(d))continue
+   if(!Number.isInteger(d.color)||d.color<0||d.color>4||typeof d.erase!=='boolean'||!Array.isArray(d.points)||!d.points.every(p=>Array.isArray(p)&&p.length===3&&p.every(v=>Number.isFinite(v)&&v>=0)))throw Error('Traço inválido.')
+  }
+ }
+ return items
+}
+async function backup(db,op,file){
+ const {id:uid,key,portable}=profile
+ const current=await records(db,uid,key)
+ if(op==='export'){
+  const {iv,bytes}=await seal(portable,['backup',1],current.filter(t=>!t.deleted))
+  const fileData=JSON.stringify({format:'SicoobPRO',version:1,iv:pack(iv),bytes:pack(bytes)})
+  if(fileData.length>32000000)throw Error('O backup excede 32 MB.')
+  return fileData
+ }
+ const data=JSON.parse(file)
+ if(data.format!=='SicoobPRO'||data.version!==1)throw Error('Formato incompatível.')
+ const items=validate(await open(portable,['backup',1],{bytes:unpack(data.bytes),iv:unpack(data.iv)}).catch(()=>{throw Error('Arquivo danificado ou de outra conta. Use o mesmo e-mail e senha da exportação.')}))
+ const add=items.filter(t=>!current.some(r=>r.id===t.id&&!r.deleted))
+ if(!confirm('Restaurar '+add.length+' atividade(s)? Registros já presentes serão mantidos.'))return 'Importação cancelada.'
+ await commit(db,uid,key,add.map(t=>({...t,synced:false,deleted:false,version:crypto.randomUUID(),base:current.find(r=>r.id===t.id)?.base||0})))
+ return add.length+' atividade(s) restaurada(s).'
+}
+
+import {request,reconcile} from './sync.mjs'
+function address(){return localStorage.getItem('sync-server:'+profile?.id)||''}
+async function credential(password,email){
+ const material=await crypto.subtle.importKey('raw',encode.encode(password),'PBKDF2',false,['deriveBits'])
+ const bytes=await crypto.subtle.deriveBits({name:'PBKDF2',salt:encode.encode('PRO-access-v1:'+email),iterations:600000,hash:'SHA-256'},material,256)
+ return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('')
+}
+let syncing=false,serial=Promise.resolve()
+function locked(job){
+ const p=serial.then(job)
+ serial=p.catch(()=>{})
+ return p
+}
+function report(text){window.dispatchEvent(new CustomEvent('syncstatus',{detail:text}))}
+export async function sync(){
+ const user=profile,url=address()
+ if(!user||!url||syncing)return
+ syncing=true
+ const {id:uid,key,portable,token}=user
+ try{
+  const db=await database()
+  const all=()=>records(db,uid,key)
+  await reconcile(await all(),b=>request(url,token,b),async t=>{
+   const {iv,bytes}=await seal(portable,['sync',t.id],t)
+   return pack(iv)+'.'+pack(bytes)
+  },async(id,data)=>{
+   const [iv,bytes]=data.split('.')
+   return validate([await open(portable,['sync',id],{iv:unpack(iv),bytes:unpack(bytes)})])[0]
+  },(next,old,conflict)=>locked(async()=>{
+   if(profile!==user)return
+   const current=(await all()).find(t=>t.id===next.id)
+   if(current?.version!==old?.version)return
+   const updates=[next]
+   if(conflict&&!old.deleted){
+    const {iv,bytes}=await seal(key,['conflict',uid,old.id],old)
+    localStorage.setItem('conflict:'+uid+':'+old.id,JSON.stringify([pack(iv),pack(bytes)]))
+   }
+   await commit(db,uid,key,updates)
+  }))
+  if(profile===user){report('Sincronizado');window.dispatchEvent(new Event('refreshPA'))}
+ }catch{if(profile===user)report('Sincronização pendente')}
+ finally{syncing=false}
+}
+window.addEventListener('online',sync)
+window.addEventListener('focus',sync)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+setInterval(()=>{if(!document.hidden)sync()},20000)

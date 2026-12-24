@@ -1,0 +1,15 @@
+.app dialog{width:min(96%,860px);max-height:94vh;padding:18px}
+.app dialog form{gap:12px}
+.app .inline{display:flex;flex-direction:column;height:clamp(350px,52vh,620px);min-width:0;gap:7px}
+.inline .paper,.backup{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.app .inline .tools{gap:0;padding:3px}
+.app .inline .tools button{min-width:35px;padding:6px}
+.app .inline .tools input{width:75px}
+.app .inline canvas{flex:none;height:100%;min-height:0}
+.inline .tools{flex:none}
+.app .inline .paper canvas{flex:1;height:0}
+.quick{margin-top:18px}
+.copy{cursor:pointer}
+.backup{background:var(--card);margin:14px 0;padding:16px}
+.backup button{color:var(--accent)}
+.app dialog form{grid-template-columns:minmax(0,1fr)}

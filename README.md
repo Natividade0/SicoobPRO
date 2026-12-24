@@ -29,3 +29,13 @@ Abra a raiz SicoobPRO, onde está settings.gradle. Sincronize o Gradle e execute
 O APK tem contas locais independentes do site. No primeiro uso, toque em Criar conta. As atividades e os traços ficam no IndexedDB privado do aplicativo, cifrados por perfil. Não há sincronização, recuperação de senha ou cópia remota. Aguarde Salvo antes de fechar. Limpar dados, desinstalar ou perder a senha pode causar perda dos registros. Atualize com a mesma chave de assinatura.
 
 Para desenvolver, altere a interface compartilhada em app/organizer.tsx, app/paper.tsx e app/globals.css. Depois de npm ci, execute node android/bundle.mjs e inclua os arquivos gerados em app/src/main/assets no commit. A compilação Android usa esses arquivos prontos e dispensa Node no tablet.
+
+## Android 1.1
+
+Esta atualização mantém o identificador do aplicativo, o endereço interno do WebView e o IndexedDB OrganizadorPA versão 1. Instale sobre a versão atual com a mesma assinatura. Os cadernos antigos aparecem como atividades concluídas. As observações de atividades existentes são gravadas a cada traço. Para uma atividade nova, preencha o título e toque em Salvar. A versão web anterior permanece separada.
+
+Em Configurações, exporte um arquivo cifrado de até 32 MB. Mantenha uma cópia fora do aparelho. A restauração exige o mesmo e-mail e senha, adiciona registros ausentes e mantém os existentes.
+
+A sincronização fica inativa sem servidor. Em um servidor autorizado com Node 24, defina DB_PATH para um caminho persistente fora da raiz pública e execute node sync/server.mjs atrás de um proxy HTTPS restrito à rede autorizada, com limites de tráfego e requisições. O serviço escuta em 127.0.0.1:8787. Não exponha o serviço de teste diretamente à internet. Em ambos os aparelhos cadastre exatamente o mesmo e-mail e senha e configure a mesma URL HTTPS terminada em /sync. O cliente consulta o servidor ao voltar ao aplicativo, ao reconectar, após alterações e a cada 20 segundos em primeiro plano. Em conflito prevalece a versão já confirmada no servidor. Não há sincronização com o site privado.
+
+Testes do cliente e do serviço com Node 24 e fake-indexeddb instalado para testes: node tests/mobile.mjs.
