@@ -46,11 +46,14 @@ public class SmokeTest extends Instrumentation {
     private void draw() throws Exception {
         int[] pos=new int[2];
         runOnMainSync(()->activity.web.getLocationOnScreen(pos));
+        js("document.querySelector('canvas').scrollIntoView({block:'center'})");
+        SystemClock.sleep(250);
+        int y=Integer.parseInt(js("Math.round((document.querySelector('canvas').getBoundingClientRect().top+60)*devicePixelRatio)"));
         long start=SystemClock.uptimeMillis();
         for(int i=0;i<=5;i++){
             int action=i==0?0:i==5?1:2;
             android.view.MotionEvent e=android.view.MotionEvent.obtain(start,SystemClock.uptimeMillis(),
-                action,pos[0]+activity.web.getWidth()/3f+i*6,pos[1]+activity.web.getHeight()*.7f,0);
+                action,pos[0]+activity.web.getWidth()/3f+i*6,pos[1]+y,0);
             e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
             sendPointerSync(e);
             e.recycle();
@@ -75,14 +78,19 @@ public class SmokeTest extends Instrumentation {
             launch();
             account(id,false);
             waitFor("document.querySelector('article .done')");
-            click("nav button:last-child");
+            click("article .square");
             waitFor("document.querySelector('canvas') && document.body.innerText.includes('Salvo')");
             draw();
             waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
-            click("nav button:first-child");
-            waitFor("document.querySelector('article')");
-            click("nav button:last-child");
+            click("dialog .primary");
+            waitFor("!document.querySelector('dialog')");
+            click("article .square");
             waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
+            click("dialog .primary");
+            waitFor("!document.querySelector('dialog')");
+            click("header button");
+            click(".quick .done");
+            waitFor("document.querySelector('article .done')");
             click("header button");
             click("header .row button:last-child");
             waitFor("document.querySelector('.auth')");

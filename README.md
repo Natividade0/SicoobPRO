@@ -28,4 +28,14 @@ Abra a raiz SicoobPRO, onde está settings.gradle. Sincronize o Gradle e execute
 
 O APK tem contas locais independentes do site. No primeiro uso, toque em Criar conta. As atividades e os traços ficam no IndexedDB privado do aplicativo, cifrados por perfil. Não há sincronização, recuperação de senha ou cópia remota. Aguarde Salvo antes de fechar. Limpar dados, desinstalar ou perder a senha pode causar perda dos registros. Atualize com a mesma chave de assinatura.
 
-Para desenvolver, altere a interface compartilhada em app/organizer.tsx, app/paper.tsx e app/globals.css. Depois de npm ci, execute node android/bundle.mjs e inclua os arquivos gerados em app/src/main/assets no commit. A compilação Android usa esses arquivos prontos e dispensa Node no tablet.
+Para desenvolver, altere a interface compartilhada em android/Organizer.tsx, app/paper.tsx e app/globals.css. Depois de npm ci, execute node android/bundle.mjs e inclua os arquivos gerados em app/src/main/assets no commit. A compilação Android usa esses arquivos prontos e dispensa Node no tablet.
+
+## Android 1.1
+
+Esta atualização mantém o identificador do aplicativo, o endereço interno do WebView e o IndexedDB OrganizadorPA versão 1. Instale sobre a versão atual com a mesma assinatura. Os cadernos antigos aparecem como atividades concluídas. As observações de atividades existentes são gravadas a cada traço. Para uma atividade nova, preencha o título e toque em Salvar. A versão web anterior permanece separada.
+
+Em Configurações, exporte um arquivo cifrado de até 32 MB. Mantenha uma cópia fora do aparelho. A restauração exige o mesmo e-mail e senha, adiciona registros ausentes e mantém os existentes.
+
+Configurações → Backup e restauração → Dados locais reúne todas as atividades da conta. O APK não pede permissão de internet. Para transferir dados, exporte o arquivo e importe no outro aparelho. A importação preserva as atividades já presentes com o mesmo identificador.
+
+Teste com Node 24 e fake-indexeddb instalado em desenvolvimento usando node tests/mobile.mjs.
