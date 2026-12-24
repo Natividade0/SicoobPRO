@@ -48,3 +48,7 @@ Atualize sem desinstalar e mantenha a mesma chave de assinatura e o mesmo identi
 O backup v2 é cifrado, contém as atividades de todos os PAs da conta ativa, as observações manuscritas, os rascunhos e a preferência de tema. O v1 continua importável. Para transferir: exporte, compartilhe o JSON, crie a conta no outro aparelho (se necessário) com o mesmo e-mail e a mesma senha, e importe em Configurações → Backup e restauração. Marque a opção de atualizar atividades existentes apenas se desejar substituir o conteúdo de registros com o mesmo identificador pelo backup. Registros exclusivos do outro aparelho são mantidos, e exclusões não são replicadas. Não há sincronização automática. O limite por arquivo é 32 MB. Guarde o backup e a senha em local seguro.
 
 Testes: `node tests/sqlite.mjs` usa SQLite real com uma implementação de teste da interface nativa. O workflow Android também instala a versão 1.1, cria dados, atualiza o APK sem desinstalar e verifica a conta, as observações e os filtros no emulador.
+
+## Android 1.2.1
+
+O campo Observações manuscritas inicia recolhido. Toque em Expandir para escrever na folha maior, e em Recolher para voltar a rolar o formulário normalmente. O botão Voltar do Android recolhe a folha antes de sair da atividade. As gravações e o banco SQLite continuam iguais.

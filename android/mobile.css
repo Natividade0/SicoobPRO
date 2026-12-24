@@ -1,6 +1,6 @@
 .app dialog{width:min(96%,860px);max-height:94vh;padding:18px}
 .app dialog form{gap:12px}
-.app .inline{display:flex;flex-direction:column;height:clamp(350px,52vh,620px);min-width:0;gap:7px}
+.app .inline{display:flex;flex-direction:column;height:clamp(350px,64vh,760px);min-width:0;gap:7px}
 .inline .paper,.backup{border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .app .inline .tools{gap:0;padding:3px}
 .app .inline .tools button{min-width:35px;padding:6px}
@@ -15,3 +15,11 @@
 .app dialog form{grid-template-columns:minmax(0,1fr)}
 .backup .localData{background:var(--soft);width:100%;margin:10px 0 15px}
 .backup p{margin-bottom:12px}
+
+.ink-section{display:flex;flex-direction:column;gap:8px;min-width:0}
+.app .ink-toggle{width:100%;min-height:56px;padding:12px 14px;justify-content:space-between;text-align:left;background:var(--soft);border:1px solid var(--line);color:var(--accent);gap:10px;touch-action:pan-y}
+.ink-label,.ink-action{display:flex;align-items:center;gap:8px}
+.ink-label{min-width:0}
+.ink-label svg,.ink-action svg{width:20px;height:20px;flex-shrink:0}
+.ink-action{font-size:.84rem;white-space:nowrap}
+.app .inline[hidden]{display:none}

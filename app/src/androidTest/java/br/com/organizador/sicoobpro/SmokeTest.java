@@ -44,6 +44,19 @@ public class SmokeTest extends Instrumentation {
         click(".folders button");
         waitFor("document.querySelector('.activities .primary:enabled')");
     }
+    private void collapsedInk() throws Exception {
+        waitFor("document.querySelector('.ink-toggle').getAttribute('aria-expanded')==='false' && document.querySelector('canvas').getClientRects().length===0 && document.querySelector('dialog input[type=date]').getClientRects().length>0");
+    }
+    private void expandInk() throws Exception {
+        collapsedInk();
+        click(".ink-toggle");
+        waitFor("document.querySelector('.ink-toggle').getAttribute('aria-expanded')==='true' && document.querySelector('canvas').offsetHeight>0 && document.body.innerText.includes('Salvo')");
+    }
+    private void collapseInk() throws Exception {
+        click(".ink-toggle");
+        collapsedInk();
+        waitFor("document.querySelector('dialog') && document.querySelector('dialog .primary:enabled')");
+    }
     private void draw() throws Exception {
         int[] pos=new int[2];
         runOnMainSync(()->activity.web.getLocationOnScreen(pos));
@@ -71,6 +84,7 @@ public class SmokeTest extends Instrumentation {
                 account("migrationseed",false);
                 waitFor("document.querySelector('article .done') && document.body.innerText.includes('Teste')");
                 click("article .square");
+                expandInk();
                 waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
                 js("document.querySelector('[aria-label=Desfazer]').click()");
                 waitFor("document.querySelector(\"[aria-label=Refazer]:enabled\") && document.body.innerText.includes('Salvo')");
@@ -86,6 +100,7 @@ public class SmokeTest extends Instrumentation {
             account(id,true);
             click(".activities .primary");
             waitFor("document.querySelector('dialog input')");
+            collapsedInk();
             js("(()=>{let e=document.querySelector('dialog input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'Teste');e.dispatchEvent(new Event('input',{bubbles:true}))})()");
             click("dialog .primary");
             waitFor("document.querySelector('article')");
@@ -97,12 +112,21 @@ public class SmokeTest extends Instrumentation {
             account(id,false);
             waitFor("document.querySelector('article .done')");
             click("article .square");
+            expandInk();
             waitFor("document.querySelector('canvas') && document.body.innerText.includes('Salvo')");
             draw();
             waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
+            collapseInk();
+            expandInk();
+            waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\")");
+            // Android Back first closes the paper without dismissing the activity editor.
+            runOnMainSync(()->activity.onBackPressed());
+            collapsedInk();
+            expandInk();
             click("dialog .primary");
             waitFor("!document.querySelector('dialog')");
             click("article .square");
+            expandInk();
             waitFor("document.querySelector(\"[aria-label=Desfazer]:enabled\") && document.body.innerText.includes('Salvo')");
             click("dialog .primary");
             waitFor("!document.querySelector('dialog')");

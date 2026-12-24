@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useRef,useState, type FormEvent} from 'react'
-import {Moon,Sun,LogOut,Eye,EyeOff,Mail,LockKeyhole,Check,FolderClosed,NotebookPen,ClipboardList,House,Pencil,Trash2,Plus,CalendarDays,X} from 'lucide-react'
+import {Moon,Sun,LogOut,Eye,EyeOff,Mail,LockKeyhole,Check,FolderClosed,NotebookPen,ClipboardList,House,Pencil,Trash2,Plus,CalendarDays,ChevronDown,ChevronUp,X} from 'lucide-react'
 
 import Paper from '../app/paper'
 
@@ -55,8 +55,8 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
   host.proBack=()=>{
    if(pending||busy)return true
    if(settings&&pa<0){configure(false);return true}
-   if(draft){edit(null);warn('');return true}
    if(book){open(false);return true}
+   if(draft){edit(null);warn('');return true}
    if(pa>=0){home();return true}
    if(signup){register(false);warn('');return true}
    return false
@@ -84,14 +84,14 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
   select(i);ready(false)
   run(async()=>{list(await send('list',{pa:i}));ready(true)})
  }
- function modify(t:Task,del=false){taskRef.current=t;note.current=t.ink||[];warn('');ask(del);edit(t)}
+ function modify(t:Task,del=false){open(false);taskRef.current=t;note.current=t.ink||[];warn('');ask(del);edit(t)}
  function save(t:Task,del=false){
   run(async()=>{
    const data={...t,...(draft?{version:(taskRef.current as any)?.version}:{}),id:t.id||crypto.randomUUID(),pa:t.pa??pa,title:t.title.trim(),ink:draft?note.current:t.ink}
    await send(del?'delete':t.id?'edit':'create',data)
    if(!t.id)await send('dismiss',{pa})
    list(await send('list',{pa}))
-   edit(null)
+   open(false);edit(null)
   })
  }
  return <div className={'app '+(dark?'dark':'')}>
@@ -138,13 +138,19 @@ export default function Organizer({send,local=false}:{send:(op:string,body?:obje
  <button className="square" aria-label="Excluir" disabled={busy} onClick={()=>modify(t,true)}><Trash2/></button></div>
  </article>)}
  </main>
- {draft&&<dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy&&!pending){edit(null);warn('')}}}>
+ {draft&&<dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy&&!pending){if(book)open(false);else{edit(null);warn('')}}}}>
  <form onSubmit={e=>{e.preventDefault();if(!pending)save(draft,remove)}}>
- <div className="between"><h2>{remove?'Excluir atividade?':draft.id?'Editar atividade':'Adicionar atividade'}</h2><button type="button" aria-label="Fechar" disabled={busy||pending} onClick={()=>{edit(null);warn('')}}><X/></button></div>
+ <div className="between"><h2>{remove?'Excluir atividade?':draft.id?'Editar atividade':'Adicionar atividade'}</h2><button type="button" aria-label="Fechar" disabled={busy||pending} onClick={()=>{open(false);edit(null);warn('')}}><X/></button></div>
  {remove?<p>{draft.title}</p>:<>
  <label>Título<input autoFocus required pattern={".*\\S.*"} maxLength={160} value={draft.title} onChange={e=>edit({...draft,title:e.target.value})}/></label>
  <label>Descrição (opcional)<textarea rows={3} maxLength={5000} value={draft.details} onChange={e=>edit({...draft,details:e.target.value})}/></label>
- <div className="inline"><strong>Observações manuscritas</strong><Paper uid={user.id+':'+(draft.id||'new')} pa={draft.pa??pa} send={inkSend} dark={dark} saving={saving} local/></div>
+ <div className="ink-section">
+ <button type="button" className="ink-toggle" aria-expanded={book} aria-controls="activity-ink" disabled={busy||pending} onClick={()=>open(!book)}>
+ <span className="ink-label"><NotebookPen aria-hidden="true"/><strong>Observações manuscritas</strong></span>
+ <span className="ink-action">{book?'Recolher':'Expandir'}{book?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>}</span>
+ </button>
+ <div id="activity-ink" className="inline" hidden={!book}><Paper uid={user.id+':'+(draft.id||'new')} pa={draft.pa??pa} send={inkSend} dark={dark} saving={saving} local/></div>
+ </div>
  <label>Data (opcional)<input type="date" value={draft.day} onChange={e=>edit({...draft,day:e.target.value})}/></label>
  <div className="row">{['Pendente','Concluída'].map((v,i)=><button key={v} type="button" className={draft.done===i?(i?'done':'waiting'):'square'} onClick={()=>edit({...draft,done:i})}>{v}</button>)}</div></>}
  {alert}<button className={remove?'delete':'primary'} disabled={busy||pending}>{remove?'Excluir':'Salvar'}</button>
